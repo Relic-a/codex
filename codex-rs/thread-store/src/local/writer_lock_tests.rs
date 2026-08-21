@@ -79,3 +79,27 @@ fn first_acquisition_removes_stale_locks_without_removing_active_locks() {
     drop(secondary_owner);
     drop(active_owner);
 }
+
+#[test]
+fn subsequent_acquisition_removes_stale_locks() {
+    let home = TempDir::new().expect("temp dir");
+    let coordinator = Arc::new(WriterLockCoordinator::new(home.path()));
+    let first_owner = coordinator
+        .acquire(ThreadId::default())
+        .expect("acquire first lock");
+
+    let stale_thread_id = ThreadId::default();
+    let stale_path = home
+        .path()
+        .join(WRITER_LOCK_DIR)
+        .join(format!("{stale_thread_id}.lock"));
+    fs::File::create(&stale_path).expect("create stale writer lock");
+
+    let second_owner = coordinator
+        .acquire(ThreadId::default())
+        .expect("acquire second lock");
+
+    assert!(!stale_path.exists());
+    drop(first_owner);
+    drop(second_owner);
+}

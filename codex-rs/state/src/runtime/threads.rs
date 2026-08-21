@@ -1431,7 +1431,13 @@ fn push_thread_filters_with_preview<'a>(
             builder.push(" AND threads.cwd IN (");
             let mut separated = builder.separated(", ");
             for cwd in cwd_filters {
-                separated.push_bind(cwd.display().to_string());
+                let display = cwd.display().to_string();
+                separated.push_bind(display.clone());
+                if let Some(stripped) = display.strip_prefix(r"\\?\") {
+                    separated.push_bind(stripped.to_string());
+                } else if !display.is_empty() {
+                    separated.push_bind(format!(r"\\?\{display}"));
+                }
             }
             separated.push_unseparated(")");
         }
