@@ -5,8 +5,6 @@ use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
 
 use codex_protocol::ThreadId;
 use tracing::warn;
@@ -19,7 +17,6 @@ const COORDINATION_LOCK_FILE: &str = ".coordination.lock";
 
 pub(super) struct WriterLockCoordinator {
     directory: PathBuf,
-    cleanup_attempted: AtomicBool,
 }
 
 pub(super) struct WriterLockGuard {
@@ -32,7 +29,6 @@ impl WriterLockCoordinator {
     pub(super) fn new(codex_home: &Path) -> Self {
         Self {
             directory: codex_home.join(WRITER_LOCK_DIR),
-            cleanup_attempted: AtomicBool::new(false),
         }
     }
 
@@ -41,9 +37,7 @@ impl WriterLockCoordinator {
         thread_id: ThreadId,
     ) -> ThreadStoreResult<WriterLockGuard> {
         let coordination_lock = self.lock_coordination()?;
-        if !self.cleanup_attempted.swap(true, Ordering::Relaxed)
-            && let Err(err) = self.remove_stale_thread_locks()
-        {
+        if let Err(err) = self.remove_stale_thread_locks() {
             warn!("failed to clean up stale thread writer locks: {err}");
         }
 

@@ -1079,7 +1079,9 @@ impl App {
         {
             Ok(resumed) => {
                 let resumed_thread_id = resumed.session.thread_id;
-                self.shutdown_current_thread(app_server).await;
+                if self.chat_widget.thread_id() != Some(resumed_thread_id) {
+                    self.shutdown_current_thread(app_server).await;
+                }
                 self.config = resume_config;
                 tui.set_notification_settings(
                     self.config.tui_notifications.method,
